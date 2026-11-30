@@ -63,7 +63,7 @@ def style() -> None:
 
 
 def save(
-    fig: plt.Figure, out: Path, name: str, dpi: int, note: str = SYNTH, footer_y: float = -0.01
+    fig: plt.Figure, out: Path, name: str, dpi: int, note: str = SYNTH, footer_y: float = -0.06
 ) -> list[Path]:
     """Add the provenance footer and write ``name``.png and ``name``.pdf into ``out``."""
     fig.text(0.01, footer_y, note, fontsize=7, color=MUTED, ha="left", va="top")
@@ -121,24 +121,25 @@ def fig_snapshots(
 
 
 def fig_fl_curves(data: dict[str, dict[str, Any]], out: Path, dpi: int) -> list[Path]:
-    """f_l(t) for every training run, coloured by dTm, one panel per mode.
+    """f_l(t) for every training run, coloured by log10 Cu, one panel per mode.
 
-    data[mode] = {"times": (n,), "fl": (m, n), "dTm": (m,), "dTm_range": (lo, hi)}.
+    data[mode] = {"times": (n,), "fl": (m, n), "color_by": (m,), "range": (lo, hi)}.
     """
+    from matplotlib.colors import LinearSegmentedColormap
+
     fig, axes = plt.subplots(1, 2, figsize=(8, 3.2))
-    cmap = plt.get_cmap(SEQ_CMAP)
+    base = plt.get_cmap(SEQ_CMAP)
+    cmap = LinearSegmentedColormap.from_list("seq", base(np.linspace(0.3, 1.0, 256)))
     for ax, (mode, d) in zip(axes, data.items(), strict=False):
-        lo, hi = d["dTm_range"]
-        for fl, dt in zip(d["fl"], d["dTm"], strict=True):
-            ax.plot(
-                d["times"] / TIME_SCALE, fl, color=cmap(0.3 + 0.7 * (dt - lo) / (hi - lo)), lw=1
-            )
+        lo, hi = d["range"]
+        for fl, v in zip(d["fl"], d["color_by"], strict=True):
+            ax.plot(d["times"] / TIME_SCALE, fl, color=cmap((v - lo) / (hi - lo)), lw=1)
         ax.set_title(f"{mode.capitalize()}: {len(d['fl'])} design runs")
         ax.set_xlabel(TIME_LABEL)
         ax.set_ylabel(SIGNAL_LABEL["fl"])
         ax.set_ylim(-0.02, 1.02)
-    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(*data["melting"]["dTm_range"]))
-    cb = fig.colorbar(sm, ax=axes, label="dTm (K)")
+    sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(*data["melting"]["range"]))
+    cb = fig.colorbar(sm, ax=axes, label=PARAM_SHORT["log10Cu"])
     cb.outline.set_visible(False)
     return save(fig, out, "fig2b_fl_curves", dpi)
 
@@ -206,7 +207,7 @@ def fig_verification(e0: dict[str, Any], out: Path, dpi: int) -> list[Path]:
     ax.axhline(0.9, color=MUTED, lw=0.8)
     ax.set_xlabel(TIME_LABEL)
     ax.set_ylabel(SIGNAL_LABEL["fl"])
-    ax.set_title(f"Mesh check, melting, theta = {tuple(me['theta'])}")
+    ax.set_title(f"Mesh check, melting, log10 Cu = {me['theta'][0]:g}, dTm = {me['theta'][1]:g} K")
     ax.legend(loc="lower right")
     return save(fig, out, "fig3_verification", dpi)
 
@@ -365,6 +366,19 @@ def _posterior_panel(ax, post, theta_true, names, title, masses, bounds):
     ax.grid(False)
 
 
+def _posterior_legend(ax) -> None:
+    """Legend with readable marker sizes (the plotted sample dots are tiny)."""
+    from matplotlib.lines import Line2D
+
+    handles = [
+        Line2D([], [], ls="none", marker=".", ms=6, color=INK, label="MCMC samples"),
+        Line2D(
+            [], [], ls="none", marker="*", ms=10, color=ORANGE, mec="white", label="true parameters"
+        ),
+    ]
+    ax.legend(handles=handles, loc="upper right", fontsize=6.5)
+
+
 def fig_posterior(e3, post, names, bounds, masses, out: Path, dpi: int) -> list[Path]:
     """E3: grid posterior with MCMC samples, and predictive bands vs observations."""
     fig = plt.figure(figsize=(12, 3.6))
@@ -379,11 +393,11 @@ def fig_posterior(e3, post, names, bounds, masses, out: Path, dpi: int) -> list[
         masses,
         bounds,
     )
-    ax.legend(loc="upper right", fontsize=6.5, markerscale=6)
+    _posterior_legend(ax)
     axes = _bands(
         fig, gs, 1, e3, e3["predictive"], e3["closing_loop"]["series"], "CFD at posterior mean"
     )
-    _band_legend(fig, axes[0], 0.0)
+    _band_legend(fig, axes[0], 1.1)
     return save(
         fig,
         out,
@@ -451,7 +465,7 @@ def fig_transfer(e4: dict[str, Any], out: Path, dpi: int) -> list[Path]:
         color=INK,
         va="top",
     )
-    _band_legend(fig, b[0], 0.03)
+    _band_legend(fig, b[0], 0.02)
     return save(
         fig,
         out,
@@ -478,5 +492,5 @@ def fig_posteriors_e4(post_m, post_s, e4, names, bounds, masses, out: Path, dpi:
         masses,
         bounds,
     )
-    axes[1].legend(loc="upper right", fontsize=6.5, markerscale=6)
+    _posterior_legend(axes[1])
     return save(fig, out, "fig7b_posteriors", dpi)

@@ -27,6 +27,7 @@ log = logging.getLogger(__name__)
 TABLE_START, TABLE_END = "<!-- RESULTS_TABLE_START -->", "<!-- RESULTS_TABLE_END -->"
 HEAD_START, HEAD_END = "<!-- HEADLINE_START -->", "<!-- HEADLINE_END -->"
 RUNTIME_START, RUNTIME_END = "<!-- RUNTIME_TABLE_START -->", "<!-- RUNTIME_TABLE_END -->"
+SENS_START, SENS_END = "<!-- SENSITIVITY_TABLE_START -->", "<!-- SENSITIVITY_TABLE_END -->"
 
 
 def _gate(exp: str, name: str, target: str, value: float | None, fmt: str, ok: bool) -> dict:
@@ -43,6 +44,11 @@ def _gate(exp: str, name: str, target: str, value: float | None, fmt: str, ok: b
         "raw": value,
         "pass": bool(ok),
     }
+
+
+def _interval_str(d: dict, name: str, true: float) -> str:
+    s = d["mcmc"]["summary"][name]
+    return f"{true:.2f} in [{s['lower']:.2f}, {s['upper']:.2f}]"
 
 
 def build_summary(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
@@ -86,7 +92,7 @@ def build_summary(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
                 "Energy balance error (production mesh)",
                 "<= 2%",
                 100 * abs(en["rel_error"]),
-                "{:.4f}%",
+                "{:.1e}%",
                 en["pass"],
             )
         )
@@ -156,8 +162,8 @@ def build_summary(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
                 "E3",
                 f"True {n} inside 90% interval",
                 "inside",
-                e3["theta_true"][names.index(n)],
-                "{:.2f}",
+                _interval_str(e3, n, e3["theta_true"][names.index(n)]),
+                "{}",
                 e3["contains_truth"][n],
             )
         )
@@ -211,8 +217,8 @@ def build_summary(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
                 "E4",
                 f"Re-calibration: true {n} inside 90% interval",
                 "inside",
-                e4["theta_true_solidification"][names.index(n)],
-                "{:.2f}",
+                _interval_str(rc, n, e4["theta_true_solidification"][names.index(n)]),
+                "{}",
                 rc["contains_truth"][n],
             )
         )
@@ -321,37 +327,62 @@ def _pct(x: float) -> str:
     return f"{100 * x:+.1f}%"
 
 
+def _sci(x: float) -> str:
+    """Format a positive number as 'a.b x 10^n'."""
+    exp = math.floor(math.log10(x))
+    return f"{x / 10**exp:.1f} x 10^{exp}"
+
+
 def render_headline(summary: dict[str, Any], cfg: Config) -> str:
     h = summary["headline"]
     em, tw, tr = h["emulator"], h["twin"], h["transfer"]
     n0, n1 = cfg.param_names
     p = tw["posterior"]
     q = tr["posterior_recal"]
+    cov = tr["coverage_by_signal_transfer"]
+    worst = min(cov, key=cov.get)
     lines = [
-        "- Emulator (holdout, 10 unseen CFD runs per mode): t90 R² "
+        "- **Emulator.** On 10 unseen CFD runs per mode, t90 R² is "
         f"{em['melting']['t90_r2']:.3f} (melting) and {em['solidification']['t90_r2']:.3f} "
-        f"(solidification); worst time-averaged series R² "
+        "(solidification); the worst time-averaged R² of the four signals is "
         f"{min(em[m]['series_r2_min'] for m in MODES):.3f}. One emulator evaluation takes "
-        f"{1e3 * em['melting']['emulator_single_s']:.1f} ms against a median CFD run of "
-        f"{em['melting']['cfd_median_s'] / 60:.1f} min (melting) and "
-        f"{em['solidification']['cfd_median_s'] / 60:.1f} min (solidification): a speedup of "
-        f"about {em['melting']['speedup_single']:.0e} per evaluation.",
-        f"- Twin experiment (melting): true ({n0}, {n1}) = ({tw['theta_true'][0]:.2f}, "
+        f"{1e3 * em['melting']['emulator_single_s']:.1f} ms; a CFD run takes "
+        f"{em['melting']['cfd_median_s'] / 60:.1f} min (melting) or "
+        f"{em['solidification']['cfd_median_s'] / 60:.1f} min (solidification), median: a "
+        f"speedup of about {_sci(em['melting']['speedup_single'])} per evaluation.",
+        f"- **Twin experiment (melting).** True ({n0}, {n1}) = ({tw['theta_true'][0]:.2f}, "
         f"{tw['theta_true'][1]:.2f} K). Posterior mean {p[n0]['mean']:.2f} "
-        f"[90%: {p[n0]['lower']:.2f}, {p[n0]['upper']:.2f}] and {p[n1]['mean']:.2f} K "
-        f"[{p[n1]['lower']:.2f}, {p[n1]['upper']:.2f}]. The 90% intervals span "
-        f"{100 * tw['width_fraction_of_prior'][n0]:.0f}% and "
-        f"{100 * tw['width_fraction_of_prior'][n1]:.0f}% of the prior ranges.",
-        "- Transfer (illustrative synthetic scenario): parameters calibrated on melting "
-        f"mispredict solidification t90 by {_pct(tr['cfd_t90_transfer_rel_error'])} (CFD at the "
-        f"melting posterior mean); only {100 * tr['coverage_transfer']:.0f}% of the "
-        "solidification observations fall inside the 90% predictive band, so the check flags "
-        "it. Calibrating on solidification data gives "
-        f"{n1} = {q[n1]['mean']:.2f} K [{q[n1]['lower']:.2f}, {q[n1]['upper']:.2f}] "
-        f"(true {tr['theta_true_solidification'][1]:.1f} K), a t90 error of "
-        f"{_pct(tr['cfd_t90_recal_rel_error'])} and {100 * tr['coverage_recal']:.0f}% band "
-        "coverage.",
+        f"(90% interval {p[n0]['lower']:.2f} to {p[n0]['upper']:.2f}) and {p[n1]['mean']:.2f} K "
+        f"({p[n1]['lower']:.2f} to {p[n1]['upper']:.2f} K). Both intervals contain the truth. "
+        f"They span {100 * tw['width_fraction_of_prior'][n0]:.0f}% and "
+        f"{100 * tw['width_fraction_of_prior'][n1]:.0f}% of the prior ranges: Cu is well "
+        f"identified by melting data, {n1} only weakly.",
+        "- **Transfer (illustrative synthetic scenario).** With the melting-calibrated "
+        "parameters, the CFD predicts the solidification t90 within "
+        f"{_pct(tr['cfd_t90_transfer_rel_error'])}, so t90 alone would not reveal the problem. "
+        f"The probe temperatures do: only {100 * tr['coverage_transfer']:.0f}% of the "
+        f"solidification observations ({100 * cov[worst]:.0f}% for {worst}) fall inside the 90% "
+        "posterior predictive band, below the 75% flag threshold set in advance. Calibrating on "
+        f"the solidification data gives {n1} = {q[n1]['mean']:.2f} K "
+        f"({q[n1]['lower']:.2f} to {q[n1]['upper']:.2f} K; true "
+        f"{tr['theta_true_solidification'][1]:.1f} K), {100 * tr['coverage_recal']:.0f}% band "
+        f"coverage and a t90 error of {_pct(tr['cfd_t90_recal_rel_error'])}.",
     ]
+    return "\n".join(lines)
+
+
+def render_sensitivity(summary: dict[str, Any], cfg: Config) -> str:
+    sens = summary["headline"]["sensitivity"]
+    names = cfg.param_names
+    lines = [
+        "| Mode | Output | " + " | ".join(f"S1 {n} | ST {n}" for n in names) + " |",
+        "|---|---|" + "---|" * (2 * len(names)),
+    ]
+    for mode in MODES:
+        for q in ("t90", "fl_time_avg"):
+            v = sens[mode][q]
+            cells = " | ".join(f"{v['S1'][i]:.2f} | {v['ST'][i]:.2f}" for i in range(len(names)))
+            lines.append(f"| {mode} | {q} | {cells} |")
     return "\n".join(lines)
 
 
@@ -513,6 +544,7 @@ def update_readme(readme: Path, summary: dict[str, Any], cfg: Config) -> None:
     text = replace_block(text, TABLE_START, TABLE_END, render_gate_table(summary))
     text = replace_block(text, HEAD_START, HEAD_END, render_headline(summary, cfg))
     text = replace_block(text, RUNTIME_START, RUNTIME_END, render_runtime(summary))
+    text = replace_block(text, SENS_START, SENS_END, render_sensitivity(summary, cfg))
     readme.write_text(text)
 
 
@@ -525,6 +557,7 @@ def check_docs(cfg: Config, paths: Paths) -> list[str]:
         (TABLE_START, TABLE_END, render_gate_table(summary)),
         (HEAD_START, HEAD_END, render_headline(summary, cfg)),
         (RUNTIME_START, RUNTIME_END, render_runtime(summary)),
+        (SENS_START, SENS_END, render_sensitivity(summary, cfg)),
     ):
         if f"{start}\n{body}\n{end}" not in readme:
             problems.append(f"README block {start} does not match summary.json")
@@ -550,8 +583,8 @@ def make_figures(cfg: Config, paths: Paths, backend: str, summary: dict[str, Any
         curves[mode] = {
             "times": grid,
             "fl": np.array([np.interp(grid, x.times, x.fl) for x in res]),
-            "dTm": X[:, 1],
-            "dTm_range": cfg.bounds[1],
+            "color_by": X[:, 0],
+            "range": cfg.bounds[0],
         }
     out += plotting.fig_fl_curves(curves, fig_dir, dpi)
     if backend == "openfoam":
