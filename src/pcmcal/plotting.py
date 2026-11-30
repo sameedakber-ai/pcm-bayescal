@@ -191,6 +191,7 @@ def fig_verification(e0: dict[str, Any], out: Path, dpi: int) -> list[Path]:
         )
     ax.set_xlabel(TIME_LABEL)
     ax.set_ylabel("melt front position (mm)")
+    ax.set_ylim(0, 1.18 * float(np.max(st["front_analytic_m"])) * 1e3)  # room for labels
     ax.set_title("1D Stefan problem (conduction only)")
     ax.legend(loc="lower right")
     ax = axes[1]
