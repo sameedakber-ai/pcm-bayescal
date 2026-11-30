@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Raw OpenFOAM runs (large); parsed results live in data/processed/
+runs/
+
+# Local scratch
+*.log
+.DS_Store
+Zone.Identifier
+*:Zone.Identifier
