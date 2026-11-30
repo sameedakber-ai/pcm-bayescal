@@ -164,6 +164,8 @@ calibration:
   closing_rmse_factor: 1.5      # RMSE / sigma at the posterior mean
   n_predictive: 400             # posterior draws pushed through the emulator
   ppc_slack: 0.15               # flag a predictive check if band coverage < credible_mass - slack
+  ppc_noise_replicates: 50      # E4 robustness: coverage over re-drawn observation noise
+  ppc_replicate_seed: 1000
 
 plotting:
   dpi: 200

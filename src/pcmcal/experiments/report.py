@@ -273,6 +273,8 @@ def build_summary(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
             "cfd_t90_recal_s": rc["cfd_t90_s"],
             "cfd_t90_recal_rel_error": rc["cfd_t90_rel_error"],
             "coverage_recal": rc["band_coverage"],
+            "replicates_transfer": tr["coverage_noise_replicates"],
+            "replicates_recal": rc["coverage_noise_replicates"],
             "posterior_recal": {n: interval(rc, n) for n in names},
             "theta_true_solidification": e4["theta_true_solidification"],
         },
@@ -366,7 +368,15 @@ def render_headline(summary: dict[str, Any], cfg: Config) -> str:
         f"the solidification data gives {n1} = {q[n1]['mean']:.2f} K "
         f"({q[n1]['lower']:.2f} to {q[n1]['upper']:.2f} K; true "
         f"{tr['theta_true_solidification'][1]:.1f} K), {100 * tr['coverage_recal']:.0f}% band "
-        f"coverage and a t90 error of {_pct(tr['cfd_t90_recal_rel_error'])}.",
+        f"coverage and a t90 error of {_pct(tr['cfd_t90_recal_rel_error'])}. The flag is close "
+        "to its threshold, so its robustness was checked by re-drawing the observation noise "
+        f"{tr['replicates_transfer']['n']} times with the posteriors held fixed: coverage ranged "
+        f"from {100 * tr['replicates_transfer']['min']:.0f}% to "
+        f"{100 * tr['replicates_transfer']['max']:.0f}% with the melting-calibrated parameters "
+        f"(flagged in {100 * tr['replicates_transfer']['fraction_flagged']:.0f}% of draws) and "
+        f"from {100 * tr['replicates_recal']['min']:.0f}% to "
+        f"{100 * tr['replicates_recal']['max']:.0f}% after re-calibration (flagged in "
+        f"{100 * tr['replicates_recal']['fraction_flagged']:.0f}%).",
     ]
     return "\n".join(lines)
 
@@ -388,11 +398,26 @@ def render_sensitivity(summary: dict[str, Any], cfg: Config) -> str:
 
 def render_runtime(summary: dict[str, Any]) -> str:
     rt = summary["runtime"]
-    lines = ["| Mode | CFD runs | Median wall time | Range |", "|---|---|---|---|"]
+    lines = ["| Runs | Count | Median wall time | Range |", "|---|---|---|---|"]
+    e0 = summary.get("e0")
+    if e0 is not None:
+        for name, n, w in zip(
+            e0["mesh"]["meshes"],
+            e0["mesh"]["meshes"].values(),
+            e0["mesh"]["wall_time_s"],
+            strict=True,
+        ):
+            lines.append(f"| E0 mesh check, {name} {n} x {n} | 1 | {w / 60:.1f} min | |")
+        for mode, e in e0["end_time"].items():
+            w = [x for x in e["corner_wall_time_s"] if x is not None]
+            lines.append(
+                f"| E0 corner runs, {mode} (long end time) | {len(w)} | "
+                f"{float(np.median(w)) / 60:.1f} min | {min(w) / 60:.1f} to {max(w) / 60:.1f} min |"
+            )
     for mode in MODES:
         r = rt[mode]
         lines.append(
-            f"| {mode} | {r['n_runs']} | {r['median_s'] / 60:.1f} min | "
+            f"| Campaign, {mode} | {r['n_runs']} | {r['median_s'] / 60:.1f} min | "
             f"{r['min_s'] / 60:.1f} to {r['max_s'] / 60:.1f} min |"
         )
     return "\n".join(lines)

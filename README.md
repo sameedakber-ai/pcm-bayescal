@@ -30,7 +30,7 @@ the solidification data. Illustrative synthetic scenario: the solidification
 <!-- HEADLINE_START -->
 - **Emulator.** On 10 unseen CFD runs per mode, t90 R² is 1.000 (melting) and 0.999 (solidification); the worst time-averaged R² of the four signals is 0.994. One emulator evaluation takes 0.5 ms; a CFD run takes 1.0 min (melting) or 1.2 min (solidification), median: a speedup of about 1.3 x 10^5 per evaluation.
 - **Twin experiment (melting).** True (log10Cu, dTm) = (5.50, 1.00 K). Posterior mean 5.52 (90% interval 5.31 to 5.68) and 1.69 K (0.58 to 3.10 K). Both intervals contain the truth. They span 9% and 34% of the prior ranges: Cu is well identified by melting data, dTm only weakly.
-- **Transfer (illustrative synthetic scenario).** With the melting-calibrated parameters, the CFD predicts the solidification t90 within +2.0%, so t90 alone would not reveal the problem. The probe temperatures do: only 71% of the solidification observations (52% for P3) fall inside the 90% posterior predictive band, below the 75% flag threshold set in advance. Calibrating on the solidification data gives dTm = 6.12 K (5.54 to 6.71 K; true 6.0 K), 90% band coverage and a t90 error of -0.1%.
+- **Transfer (illustrative synthetic scenario).** With the melting-calibrated parameters, the CFD predicts the solidification t90 within +2.0%, so t90 alone would not reveal the problem. The probe temperatures do: only 71% of the solidification observations (52% for P3) fall inside the 90% posterior predictive band, below the 75% flag threshold set in advance. Calibrating on the solidification data gives dTm = 6.12 K (5.54 to 6.71 K; true 6.0 K), 90% band coverage and a t90 error of -0.1%. The flag is close to its threshold, so its robustness was checked by re-drawing the observation noise 50 times with the posteriors held fixed: coverage ranged from 57% to 78% with the melting-calibrated parameters (flagged in 80% of draws) and from 82% to 95% after re-calibration (flagged in 0%).
 <!-- HEADLINE_END -->
 
 ### Gates
@@ -204,10 +204,15 @@ figures. Delete that directory to rerun the CFD campaign. Measured CFD wall
 times on a 2-core laptop CPU (Intel i7-6820HQ, 3 runs at a time):
 
 <!-- RUNTIME_TABLE_START -->
-| Mode | CFD runs | Median wall time | Range |
+| Runs | Count | Median wall time | Range |
 |---|---|---|---|
-| melting | 42 | 1.0 min | 0.9 to 1.7 min |
-| solidification | 42 | 1.2 min | 1.1 to 1.5 min |
+| E0 mesh check, coarse 36 x 36 | 1 | 1.2 min | |
+| E0 mesh check, medium 54 x 54 | 1 | 5.6 min | |
+| E0 mesh check, fine 81 x 81 | 1 | 58.6 min | |
+| E0 corner runs, melting (long end time) | 4 | 3.5 min | 3.1 to 3.8 min |
+| E0 corner runs, solidification (long end time) | 4 | 4.6 min | 3.8 to 6.1 min |
+| Campaign, melting | 42 | 1.0 min | 0.9 to 1.7 min |
+| Campaign, solidification | 42 | 1.2 min | 1.1 to 1.5 min |
 <!-- RUNTIME_TABLE_END -->
 
 Tests (analytic stand-in backend, no OpenFOAM needed) and lint:
@@ -233,6 +238,15 @@ make lint
 - No supercooling model; the solid and liquid share one set of properties.
 - The emulators are trained only inside the prior box and are not valid
   outside it.
+- The E4 predictive check is close to its threshold. It flags the
+  melting-calibrated parameters in most, not all, re-draws of the observation
+  noise (numbers in the headline above); a single coverage fraction is a weak
+  test at this noise level and data volume.
+- The emulator predictive covariance is diagonal (no correlation between
+  outputs), and the observation noise is independent Gaussian. Real
+  thermocouple errors are correlated in time.
+- The production mesh (36 x 36) meets the 3% t90 criterion at one mid-range
+  parameter point; mesh convergence was not checked across the whole box.
 
 ## Next steps
 

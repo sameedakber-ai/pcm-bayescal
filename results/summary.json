@@ -261,6 +261,20 @@
       "cfd_t90_recal_s": 1069.0654407422373,
       "cfd_t90_recal_rel_error": -0.0005747340406554131,
       "coverage_recal": 0.9,
+      "replicates_transfer": {
+        "n": 50,
+        "mean": 0.7062,
+        "min": 0.57,
+        "max": 0.78,
+        "fraction_flagged": 0.8
+      },
+      "replicates_recal": {
+        "n": 50,
+        "mean": 0.9028,
+        "min": 0.82,
+        "max": 0.95,
+        "fraction_flagged": 0.0
+      },
       "posterior_recal": {
         "log10Cu": {
           "mean": 5.4627021196244865,

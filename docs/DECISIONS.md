@@ -97,12 +97,16 @@ are in `docs/RESULTS_SUMMARY.md`.
     corner t90, rounded up to 500 s: 1000 s for melting and 1500 s for
     solidification. The campaign then checks that at least 95% of the design
     runs reach the threshold.
-16a. **The campaign was started before the fine-mesh E0 run finished.** The
+    The campaign was started before the fine-mesh E0 run finished. The
     corner runs (which fix the end times) and the coarse and medium mesh runs
     (which already showed coarse within 3% of medium) were complete; the fine
     run only adds the Richardson estimate and the medium-to-fine difference.
     `make verify` was rerun at the end so that `results/e0/e0.json` reflects the
     final configuration.
+
+16a. **The fine-mesh E0 run exceeds the 15 min per-run budget** (about one
+    hour). It is a one-off verification run; every campaign run uses the
+    coarse mesh and takes about a minute.
 
 ## Emulator (E1)
 
@@ -147,6 +151,12 @@ are in `docs/RESULTS_SUMMARY.md`.
     mode, and at the solidification posterior mean, so the reported t90 errors
     are CFD values, not only emulator predictions.
 
+27a. **Robustness of the E4 flag.** Because the observed coverage (71%) is
+    close to the 75% threshold, E4 also re-draws the observation noise 50 times
+    with the posteriors held fixed and reports the spread of the coverage and
+    how often the flag fires. This is an addition to the specification, not a
+    replacement for the pre-set gate.
+
 ## Sensitivity (E2)
 
 28. **SALib `sample.sobol` (Saltelli scheme), N = 4096, first and total order
@@ -159,3 +169,16 @@ are in `docs/RESULTS_SUMMARY.md`.
     parsed instead of repeated, and a run still writing its log is waited for.
     This was used once, when E0 was restarted with a different production mesh
     while the fine-mesh run was in progress.
+
+## Scope
+
+30. **No real-data case (E5).** No OpenFOAM case files or experimental data
+    were supplied, so E5 was not attempted.
+31. **The optional third parameter (latent-heat scale) was not added.** It
+    would need a new three-parameter campaign (about 90 more runs) and changes
+    to the posterior figures and grid check, which are written for two
+    parameters. `build_context` already accepts a parameter named `Lscale`, but
+    this path is untested in the CFD and is not used.
+32. **A "Findings" section was added to the README** between the gate table
+    and the pipeline diagram, to discuss the sensitivity indices, the
+    identifiability of dTm and the transfer result.

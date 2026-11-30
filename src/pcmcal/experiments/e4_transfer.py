@@ -17,7 +17,12 @@ from typing import Any
 
 import numpy as np
 
-from pcmcal.calibration import calibrate
+from pcmcal.calibration import (
+    band_coverage,
+    calibrate,
+    predictive_draws,
+    synthetic_observations,
+)
 from pcmcal.config import Config
 from pcmcal.experiments.campaign import truth_theta
 from pcmcal.experiments.common import Paths, write_json
@@ -32,6 +37,36 @@ from pcmcal.experiments.e3_twin import (
 )
 
 log = logging.getLogger(__name__)
+
+
+def coverage_replicates(
+    cfg: Config, emu, samples: np.ndarray, clean: np.ndarray, sigma: np.ndarray
+) -> dict[str, float]:
+    """Band coverage for observations re-drawn with fresh noise (posterior held fixed).
+
+    Shows how much the coverage of a single noise realisation can vary; the
+    posterior itself is not recomputed for each replicate.
+    """
+    cal = cfg.calibration
+    _, noisy = predictive_draws(emu, samples, cal.n_predictive, cal.mcmc.seed, sigma)
+    cov = np.array(
+        [
+            band_coverage(
+                synthetic_observations(clean, sigma, cal.ppc_replicate_seed + i),
+                noisy,
+                cal.credible_mass,
+            )
+            for i in range(cal.ppc_noise_replicates)
+        ]
+    )
+    thr = cal.credible_mass - cal.ppc_slack
+    return {
+        "n": len(cov),
+        "mean": float(cov.mean()),
+        "min": float(cov.min()),
+        "max": float(cov.max()),
+        "fraction_flagged": float(np.mean(cov < thr)),
+    }
 
 
 def rel_error(pred: float, ref: float) -> float:
@@ -59,6 +94,9 @@ def run(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
     post_mean = np.array([s[0] for s in oc.mcmc_summary])
     cfd_recal = run_cfd(cfg, paths, backend, post_mean, mode)
 
+    clean = series_vector(truth, grid)
+    rep_transfer = coverage_replicates(cfg, emu_s, melt_samples, clean, sigma)
+    rep_recal = coverage_replicates(cfg, emu_s, oc.mcmc.samples, clean, sigma)
     t_ref = truth.t90
     out: dict[str, Any] = {
         "note": "Illustrative synthetic scenario; not evidence of a physical cause.",
@@ -79,6 +117,7 @@ def run(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
             "cfd_t90_rel_error": rel_error(cfd_transfer.t90, t_ref),
             "cfd_series": series_vector(cfd_transfer, grid),
             "band_coverage": pred_transfer["band_coverage"],
+            "coverage_noise_replicates": rep_transfer,
             "flagged": bool(pred_transfer["band_coverage"] < cal.credible_mass - cal.ppc_slack),
         },
         "recalibration": {
@@ -91,6 +130,7 @@ def run(cfg: Config, paths: Paths, backend: str) -> dict[str, Any]:
             "cfd_t90_rel_error": rel_error(cfd_recal.t90, t_ref),
             "cfd_series": series_vector(cfd_recal, grid),
             "band_coverage": pred_recal["band_coverage"],
+            "coverage_noise_replicates": rep_recal,
         },
         "ppc_flag_threshold": cal.credible_mass - cal.ppc_slack,
     }

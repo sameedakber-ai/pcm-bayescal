@@ -211,6 +211,8 @@ class CalibrationConfig:
     closing_rmse_factor: float
     n_predictive: int
     ppc_slack: float
+    ppc_noise_replicates: int
+    ppc_replicate_seed: int
 
 
 @dataclass(frozen=True)
