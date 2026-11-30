@@ -100,16 +100,16 @@ def run(cfg: Config, paths: Paths) -> dict[str, Any]:
     t_check = np.array(cfg.stefan.check_times)
     s_num = np.array(stefan_res.extra["front_position_m"])
     s_ref = neumann_front(t_check, lam, alpha)
-    stefan_err = np.abs(s_num - s_ref) / s_ref
+    stefan_err = (s_num - s_ref) / s_ref  # signed; negative means the front lags
     stefan = {
         "lambda": lam,
         "check_times_s": t_check,
         "front_numerical_m": s_num,
         "front_analytic_m": s_ref,
         "rel_error": stefan_err,
-        "max_rel_error": float(stefan_err.max()),
+        "max_rel_error": float(np.abs(stefan_err).max()),
         "tolerance": cfg.stefan.tolerance,
-        "pass": bool(stefan_err.max() <= cfg.stefan.tolerance),
+        "pass": bool(np.abs(stefan_err).max() <= cfg.stefan.tolerance),
         "n_cells": cfg.stefan.n_cells,
         "dx_m": cfg.stefan.length / cfg.stefan.n_cells,
         "wall_time_s": stefan_res.wall_time,
