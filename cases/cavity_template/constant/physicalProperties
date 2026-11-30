@@ -1,0 +1,44 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      physicalProperties;
+}
+
+// Constant-density liquid/solid PCM. Buoyancy enters through the Boussinesq
+// source of the solidificationMelting fvModel, so rho is constant here.
+thermoType
+{
+    type            heRhoThermo;
+    mixture         pureMixture;
+    transport       const;
+    thermo          eConst;
+    equationOfState rhoConst;
+    specie          specie;
+    energy          sensibleInternalEnergy;
+}
+
+mixture
+{
+    specie
+    {
+        molWeight       {{ mol_weight }};
+    }
+    equationOfState
+    {
+        rho             {{ density }};
+    }
+    thermodynamics
+    {
+        Cv              {{ cp }};
+        hf              0;
+    }
+    transport
+    {
+        mu              {{ viscosity }};
+        Pr              {{ prandtl }};
+    }
+}

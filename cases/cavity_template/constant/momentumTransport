@@ -1,0 +1,11 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      momentumTransport;
+}
+
+simulationType  laminar;

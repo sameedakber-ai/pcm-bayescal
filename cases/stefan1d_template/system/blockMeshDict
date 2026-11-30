@@ -1,0 +1,35 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/stefan1d_template. Do not edit rendered copies.
+  The 1D Stefan case overlays this file on cases/cavity_template: all other
+  dictionaries are shared, with gravity set to zero.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+convertToMeters 1;
+
+vertices
+(
+    (0 0 0) ({{ width }} 0 0) ({{ width }} {{ height }} 0) (0 {{ height }} 0)
+    (0 0 {{ depth }}) ({{ width }} 0 {{ depth }}) ({{ width }} {{ height }} {{ depth }}) (0 {{ height }} {{ depth }})
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) ({{ nx }} 1 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    wallActive  { type wall; faces ((0 4 7 3)); }
+    wallRight   { type wall; faces ((1 2 6 5)); }
+    frontAndBack
+    {
+        type empty;
+        faces ((0 1 5 4) (3 7 6 2) (0 3 2 1) (4 5 6 7));
+    }
+);

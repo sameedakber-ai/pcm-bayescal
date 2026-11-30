@@ -1,0 +1,78 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      controlDict;
+}
+
+application     foamRun;
+solver          {{ solver_module }};
+
+startFrom       startTime;
+startTime       0;
+stopAt          endTime;
+endTime         {{ end_time }};
+deltaT          {{ initial_delta_t }};
+
+writeControl    adjustableRunTime;
+writeInterval   {{ write_interval }};
+purgeWrite      0;
+writeFormat     ascii;
+writePrecision  {{ write_precision }};
+writeCompression off;
+timeFormat      general;
+timePrecision   {{ write_precision }};
+runTimeModifiable false;
+
+adjustTimeStep  yes;
+maxCo           {{ max_courant }};
+maxDeltaT       {{ max_delta_t }};
+
+functions
+{
+    // Volume averages of liquid fraction and temperature, every time step.
+    volAverages
+    {
+        type            volFieldValue;
+        libs            ("libfieldFunctionObjects.so");
+        writeControl    timeStep;
+        writeInterval   1;
+        select          all;
+        operation       volAverage;
+        fields          (phaseChange:alpha1 T);
+        writeFields     false;
+        log             false;
+    }
+
+    // Thermocouple-like temperature probes (cell-point interpolation).
+    probes
+    {
+        type            probes;
+        libs            ("libsampling.so");
+        writeControl    timeStep;
+        writeInterval   1;
+        interpolationScheme cellPoint;
+        fields          (T);
+        probeLocations
+        (
+{%- for p in probes %}
+            ({{ p[0] }} {{ p[1] }} {{ p[2] }})
+{%- endfor %}
+        );
+    }
+
+    // Heat flow through the isothermal wall, for the energy balance.
+    wallHeatFlux
+    {
+        type            wallHeatFlux;
+        libs            ("libfieldFunctionObjects.so");
+        writeControl    timeStep;
+        writeInterval   1;
+        patches         (wallActive);
+        objects         ();
+        log             false;
+    }
+}

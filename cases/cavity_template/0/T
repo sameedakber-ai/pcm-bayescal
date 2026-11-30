@@ -1,0 +1,29 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    object      T;
+}
+
+dimensions      [0 0 0 1 0 0 0];
+internalField   uniform {{ T_init }};
+
+boundaryField
+{
+    wallActive
+    {
+        type            fixedValue;
+        value           uniform {{ T_wall }};
+    }
+    "wall(Right|Bottom|Top)"
+    {
+        type            zeroGradient;
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}

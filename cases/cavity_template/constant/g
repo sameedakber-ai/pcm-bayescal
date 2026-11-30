@@ -1,0 +1,12 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       uniformDimensionedVectorField;
+    object      g;
+}
+
+dimensions      [0 1 -2 0 0 0 0];
+value           (0 {{ -gravity }} 0);

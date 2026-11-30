@@ -1,0 +1,31 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      blockMeshDict;
+}
+
+convertToMeters 1;
+
+vertices
+(
+    (0 0 0) ({{ width }} 0 0) ({{ width }} {{ height }} 0) (0 {{ height }} 0)
+    (0 0 {{ depth }}) ({{ width }} 0 {{ depth }}) ({{ width }} {{ height }} {{ depth }}) (0 {{ height }} {{ depth }})
+);
+
+blocks
+(
+    hex (0 1 2 3 4 5 6 7) ({{ nx }} {{ ny }} 1) simpleGrading (1 1 1)
+);
+
+boundary
+(
+    wallActive  { type wall; faces ((0 4 7 3)); }
+    wallRight   { type wall; faces ((1 2 6 5)); }
+    wallBottom  { type wall; faces ((0 1 5 4)); }
+    wallTop     { type wall; faces ((3 7 6 2)); }
+    frontAndBack { type empty; faces ((0 3 2 1) (4 5 6 7)); }
+);

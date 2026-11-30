@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    object      phaseChange:alpha1;
+}
+
+// Initial liquid fraction. Rendered to 0/phaseChange:alpha1.
+dimensions      [0 0 0 0 0 0 0];
+internalField   uniform {{ liquid_init }};
+
+boundaryField
+{
+    "wall.*"
+    {
+        type            zeroGradient;
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}

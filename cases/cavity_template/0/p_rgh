@@ -1,0 +1,25 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    object      p_rgh;
+}
+
+dimensions      [1 -1 -2 0 0 0 0];
+internalField   uniform {{ p_ref }};
+
+boundaryField
+{
+    "wall.*"
+    {
+        type            fixedFluxPressure;
+        value           $internalField;
+    }
+    frontAndBack
+    {
+        type            empty;
+    }
+}

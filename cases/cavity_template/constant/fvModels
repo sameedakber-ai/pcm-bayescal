@@ -1,0 +1,30 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  Rendered by pcmcal from cases/cavity_template. Do not edit rendered copies.
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    object      fvModels;
+}
+
+// Enthalpy-porosity phase change (Voller and Prakash 1987).
+// Liquid fraction varies linearly between Tsol and Tliq; the Carman-Kozeny
+// sink -Cu (1 - f)^2 / (f^3 + q) U acts on the (rho U) momentum equation,
+// so Cu has units kg/(m^3 s).
+phaseChange
+{
+    type            solidificationMelting;
+    select          all;
+
+    Tsol            {{ T_sol }};
+    Tliq            {{ T_liq }};
+    alpha1e         {{ alpha1e }};
+    L               {{ latent_heat }};
+    relax           {{ relax }};
+    thermoMode      thermo;
+    rhoRef          {{ density }};
+    beta            {{ beta }};
+    Cu              {{ Cu }};
+    q               {{ q }};
+}
