@@ -404,6 +404,7 @@ dependencies = [
     { name = "salib" },
     { name = "scikit-learn" },
     { name = "scipy" },
+    { name = "threadpoolctl" },
     { name = "typer" },
 ]
 
@@ -425,6 +426,7 @@ requires-dist = [
     { name = "salib", specifier = ">=1.6.0" },
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "scipy", specifier = ">=1.17.1" },
+    { name = "threadpoolctl", specifier = ">=3.8.0" },
     { name = "typer", specifier = ">=0.29.3" },
 ]
 

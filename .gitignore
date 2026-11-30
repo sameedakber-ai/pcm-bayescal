@@ -16,3 +16,6 @@ runs/
 .DS_Store
 Zone.Identifier
 *:Zone.Identifier
+
+# Emulator pickles are refitted from data/processed on demand
+results/**/*.pkl
