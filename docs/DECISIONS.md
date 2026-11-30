@@ -169,6 +169,10 @@ are in `docs/RESULTS_SUMMARY.md`.
     parsed instead of repeated, and a run still writing its log is waited for.
     This was used once, when E0 was restarted with a different production mesh
     while the fine-mesh run was in progress.
+29a. **Reproducibility check.** `make all` on a fresh clone (with the
+    committed cache) reran no CFD and reproduced every result file except the
+    measured emulator timings (wall-clock measurements, which vary slightly
+    between runs); the README and RESULTS_SUMMARY were byte-identical.
 
 ## Scope
 
