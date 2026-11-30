@@ -22,11 +22,19 @@ INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
 SEQ_CMAP = "Blues"
 MODE_COLOR = {"melting": ORANGE, "solidification": BLUE}
 SIGNAL_LABEL = {
-    "fl": "liquid fraction f_l (-)",
+    "fl": r"liquid fraction $f_l$ (-)",
     "P1": "T at P1 (°C)",
     "P2": "T at P2 (°C)",
     "P3": "T at P3 (°C)",
 }
+SIGNAL_TITLE = {"fl": "liquid fraction", "P1": "probe P1", "P2": "probe P2", "P3": "probe P3"}
+PARAM_SHORT = {"log10Cu": r"$\log_{10} C_u$", "dTm": r"$\Delta T_m$"}
+PARAM_LABEL = {
+    "log10Cu": r"$\log_{10}(C_u\ /\ \mathrm{kg\,m^{-3}\,s^{-1}})$",
+    "dTm": r"$\Delta T_m = T_{liq} - T_{sol}$ (K)",
+    "Lscale": "latent-heat scale (-)",
+}
+TIME_SCALE, TIME_LABEL = 60.0, "time (min)"
 SYNTH = "Synthetic data: all values come from OpenFOAM simulations, not experiments."
 
 
@@ -54,9 +62,11 @@ def style() -> None:
     )
 
 
-def save(fig: plt.Figure, out: Path, name: str, dpi: int, note: str = SYNTH) -> list[Path]:
+def save(
+    fig: plt.Figure, out: Path, name: str, dpi: int, note: str = SYNTH, footer_y: float = -0.01
+) -> list[Path]:
     """Add the provenance footer and write ``name``.png and ``name``.pdf into ``out``."""
-    fig.text(0.01, 0.005, note, fontsize=7, color=MUTED, ha="left", va="bottom")
+    fig.text(0.01, footer_y, note, fontsize=7, color=MUTED, ha="left", va="top")
     out.mkdir(parents=True, exist_ok=True)
     paths = [out / f"{name}.png", out / f"{name}.pdf"]
     fig.savefig(paths[0], dpi=dpi, bbox_inches="tight")
@@ -120,10 +130,12 @@ def fig_fl_curves(data: dict[str, dict[str, Any]], out: Path, dpi: int) -> list[
     for ax, (mode, d) in zip(axes, data.items(), strict=False):
         lo, hi = d["dTm_range"]
         for fl, dt in zip(d["fl"], d["dTm"], strict=True):
-            ax.plot(d["times"] / 3600, fl, color=cmap(0.3 + 0.7 * (dt - lo) / (hi - lo)), lw=1)
+            ax.plot(
+                d["times"] / TIME_SCALE, fl, color=cmap(0.3 + 0.7 * (dt - lo) / (hi - lo)), lw=1
+            )
         ax.set_title(f"{mode.capitalize()}: {len(d['fl'])} design runs")
-        ax.set_xlabel("time (h)")
-        ax.set_ylabel("liquid fraction f_l (-)")
+        ax.set_xlabel(TIME_LABEL)
+        ax.set_ylabel(SIGNAL_LABEL["fl"])
         ax.set_ylim(-0.02, 1.02)
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=plt.Normalize(*data["melting"]["dTm_range"]))
     cb = fig.colorbar(sm, ax=axes, label="dTm (K)")
@@ -141,10 +153,22 @@ def fig_verification(e0: dict[str, Any], out: Path, dpi: int) -> list[Path]:
     lam = st["lambda"]
     tt = np.linspace(0, t[-1], 400)
     alpha = (np.asarray(st["front_analytic_m"]) / (2 * lam)) ** 2 / np.asarray(st["check_times_s"])
-    ax.plot(tt / 3600, 2 * lam * np.sqrt(alpha[0] * tt) * 1e3, color=MUTED, lw=2.5, label="Neumann")
-    ax.plot(t / 3600, np.asarray(st["front_series_m"]) * 1e3, color=BLUE, ls="--", label="OpenFOAM")
     ax.plot(
-        np.asarray(st["check_times_s"]) / 3600,
+        tt / TIME_SCALE,
+        2 * lam * np.sqrt(alpha[0] * tt) * 1e3,
+        color=MUTED,
+        lw=2.5,
+        label="Neumann",
+    )
+    ax.plot(
+        t / TIME_SCALE,
+        np.asarray(st["front_series_m"]) * 1e3,
+        color=BLUE,
+        ls="--",
+        label="OpenFOAM",
+    )
+    ax.plot(
+        np.asarray(st["check_times_s"]) / TIME_SCALE,
         np.asarray(st["front_numerical_m"]) * 1e3,
         "o",
         color=BLUE,
@@ -156,14 +180,14 @@ def fig_verification(e0: dict[str, Any], out: Path, dpi: int) -> list[Path]:
     ):
         ax.annotate(
             f"{100 * e:+.2f}%",
-            (tc / 3600, sn * 1e3),
+            (tc / TIME_SCALE, sn * 1e3),
             textcoords="offset points",
             xytext=(-8, 8),
             ha="right",
             fontsize=7.5,
             color=INK,
         )
-    ax.set_xlabel("time (h)")
+    ax.set_xlabel(TIME_LABEL)
     ax.set_ylabel("melt front position (mm)")
     ax.set_title("1D Stefan problem (conduction only)")
     ax.legend(loc="lower right")
@@ -173,15 +197,15 @@ def fig_verification(e0: dict[str, Any], out: Path, dpi: int) -> list[Path]:
         me["series"].items(), styles, me["t90_s"], me["meshes"].values(), strict=False
     ):
         ax.plot(
-            np.asarray(ser["times_s"]) / 3600,
+            np.asarray(ser["times_s"]) / TIME_SCALE,
             ser["fl"],
             ls=ls,
             color=INK,
             label=f"{name} {n}x{n}: t90 = {t90:.0f} s",
         )
     ax.axhline(0.9, color=MUTED, lw=0.8)
-    ax.set_xlabel("time (h)")
-    ax.set_ylabel("liquid fraction f_l (-)")
+    ax.set_xlabel(TIME_LABEL)
+    ax.set_ylabel(SIGNAL_LABEL["fl"])
     ax.set_title(f"Mesh check, melting, theta = {tuple(me['theta'])}")
     ax.legend(loc="lower right")
     return save(fig, out, "fig3_verification", dpi)
@@ -200,11 +224,9 @@ def _series_panel(ax, t, cfd, pred, sd, sig, mode, n_show, legend):
         )
         ax.plot(t, pred[sig][i], color=col, label=f"emulator ±2 sd, holdout {i + 1}")
         ax.plot(t, cfd[sig][i], "o", color=col, ms=4, mfc="white", label=f"CFD, holdout {i + 1}")
-    ax.set_xlabel("time (h)")
+    ax.set_xlabel(TIME_LABEL)
     ax.set_ylabel(SIGNAL_LABEL[sig])
-    ax.set_title(f"{mode.capitalize()}: {sig}")
-    if legend:
-        ax.legend(loc="best", fontsize=6.5)
+    ax.set_title(f"{mode.capitalize()}: {SIGNAL_TITLE[sig]}")
 
 
 def fig_emulator(e1: dict[str, Any], out: Path, dpi: int, n_show: int = 2) -> list[Path]:
@@ -218,9 +240,9 @@ def fig_emulator(e1: dict[str, Any], out: Path, dpi: int, n_show: int = 2) -> li
     for c, mode in enumerate(("melting", "solidification")):
         h = e1[mode]["holdout"]
         ax = axes[0, 2 * c]
-        x = np.asarray(h["t90_cfd_s"], dtype=float) / 3600
-        y = np.asarray(h["t90_pred_s"], dtype=float) / 3600
-        e = 2 * np.asarray(h["t90_pred_sd_s"], dtype=float) / 3600
+        x = np.asarray(h["t90_cfd_s"], dtype=float) / TIME_SCALE
+        y = np.asarray(h["t90_pred_s"], dtype=float) / TIME_SCALE
+        e = 2 * np.asarray(h["t90_pred_sd_s"], dtype=float) / TIME_SCALE
         lims = [np.nanmin([x, y]) * 0.97, np.nanmax([x, y]) * 1.03]
         ax.plot(lims, lims, color=MUTED, lw=1)
         ax.errorbar(
@@ -239,17 +261,19 @@ def fig_emulator(e1: dict[str, Any], out: Path, dpi: int, n_show: int = 2) -> li
             f"{mode.capitalize()} t90 (holdout)\nR² = {sc['r2']:.3f}, "
             f"NRMSE = {100 * sc['nrmse']:.1f}%"
         )
-        ax.set_xlabel("CFD t90 (h)")
-        ax.set_ylabel("emulator t90 (h), ±2 sd")
+        ax.set_xlabel("CFD t90 (min)")
+        ax.set_ylabel("emulator t90 (min), ±2 sd")
         K = len(e1[mode]["sample_times_s"])
-        t = np.asarray(e1[mode]["sample_times_s"]) / 3600
+        t = np.asarray(e1[mode]["sample_times_s"]) / TIME_SCALE
         cfd = _split(h["series_cfd"], K)
         pred = _split(h["series_pred"], K)
         sd = _split(h["series_pred_sd"], K)
         _series_panel(axes[0, 2 * c + 1], t, cfd, pred, sd, "fl", mode, n_show, c == 0)
         _series_panel(axes[1, 2 * c], t, cfd, pred, sd, "P2", mode, n_show, False)
         _series_panel(axes[1, 2 * c + 1], t, cfd, pred, sd, "P3", mode, n_show, False)
-    return save(fig, out, "fig4_emulator", dpi)
+    h, lab = axes[0, 1].get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=4, fontsize=7.5)
+    return save(fig, out, "fig4_emulator", dpi, footer_y=-0.04)
 
 
 # ---------------------------------------------------------------- Figure 5
@@ -259,7 +283,7 @@ def fig_sensitivity(e2: dict[str, Any], out: Path, dpi: int) -> list[Path]:
     fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.2), sharey=True)
     w = 0.18
     for ax, (q, title) in zip(
-        axes, (("t90", "t90"), ("fl_time_avg", "time-averaged f_l")), strict=True
+        axes, (("t90", "t90"), ("fl_time_avg", r"time-averaged $f_l$")), strict=True
     ):
         x = np.arange(len(names))
         for k, (mode, idx_name, hatch) in enumerate(
@@ -286,57 +310,98 @@ def fig_sensitivity(e2: dict[str, Any], out: Path, dpi: int) -> list[Path]:
             )
         ax.set_xticks(x, names)
         ax.set_title(f"Sobol indices of {title}")
+        ax.set_xticks(x, [PARAM_SHORT.get(n, n) for n in names])
         ax.set_ylim(0, 1.05)
         ax.axhline(0, color=MUTED, lw=0.8)
     axes[0].set_ylabel("index (-)")
-    axes[1].legend(loc="upper right", fontsize=7)
+    h, lab = axes[0].get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", bbox_to_anchor=(0.5, 0.02), ncol=4, fontsize=7.5)
     return save(
-        fig, out, "fig5_sensitivity", dpi, note=SYNTH + " Indices are computed on the GP emulators."
+        fig,
+        out,
+        "fig5_sensitivity",
+        dpi,
+        note=SYNTH + " Indices are computed on the GP emulators; bars are 95% bootstrap intervals.",
+        footer_y=-0.06,
     )
 
 
 # ---------------------------------------------------------------- Figures 6, 7
-def _posterior_panel(
-    ax, post: dict[str, np.ndarray], theta_true, names, title, n_levels, extra=None
-):
+def _hpd_levels(density: np.ndarray, masses: list[float]) -> list[float]:
+    """Density thresholds enclosing the given posterior masses (ascending levels)."""
+    d = np.sort(density.ravel())[::-1]
+    c = np.cumsum(d) / d.sum()
+    return sorted({float(d[min(np.searchsorted(c, m), len(d) - 1)]) for m in masses})
+
+
+def _posterior_panel(ax, post, theta_true, names, title, masses, bounds):
+    """Grid posterior as highest-density regions, MCMC samples, true theta; axes = prior box."""
     A, B = np.meshgrid(post["axis0"], post["axis1"], indexing="ij")
-    ax.contourf(A, B, post["density"], levels=n_levels, cmap=SEQ_CMAP)
+    levels = _hpd_levels(post["density"], masses)
+    shades = plt.get_cmap(SEQ_CMAP)(np.linspace(0.25, 0.75, len(levels)))
+    ax.contourf(A, B, post["density"], levels=[*levels, np.inf], colors=shades)
+    cs = ax.contour(A, B, post["density"], levels=levels, colors=BLUE, linewidths=0.8)
+    lbl = {
+        lv: f"{100 * m:.0f}%" for lv, m in zip(levels, sorted(masses, reverse=True), strict=False)
+    }
+    ax.clabel(cs, fmt=lbl, fontsize=6.5)
     s = post["samples"]
     idx = np.random.default_rng(0).choice(len(s), size=min(1500, len(s)), replace=False)
-    ax.plot(s[idx, 0], s[idx, 1], ".", ms=1.2, color=INK, alpha=0.35, label="MCMC samples")
+    ax.plot(s[idx, 0], s[idx, 1], ".", ms=1.0, color=INK, alpha=0.3, label="MCMC samples")
     ax.plot(
-        *theta_true, marker="*", ms=13, color=ORANGE, mec="white", ls="none", label="true theta"
+        *theta_true[:2],
+        marker="*",
+        ms=13,
+        color=ORANGE,
+        mec="white",
+        ls="none",
+        label="true parameters",
     )
-    if extra is not None:
-        ax.plot(*extra[0], marker="X", ms=9, color=AQUA, mec="white", ls="none", label=extra[1])
-    ax.set_xlabel(names[0])
-    ax.set_ylabel(names[1])
+    ax.set_xlim(*bounds[0])
+    ax.set_ylim(*bounds[1])
+    ax.set_xlabel(PARAM_LABEL.get(names[0], names[0]))
+    ax.set_ylabel(PARAM_LABEL.get(names[1], names[1]))
     ax.set_title(title)
     ax.grid(False)
 
 
-def fig_posterior(
-    e3: dict[str, Any], post: dict[str, np.ndarray], labels, out: Path, dpi: int, n_levels: int
-) -> list[Path]:
+def fig_posterior(e3, post, names, bounds, masses, out: Path, dpi: int) -> list[Path]:
     """E3: grid posterior with MCMC samples, and predictive bands vs observations."""
-    fig = plt.figure(figsize=(11, 3.4))
-    gs = fig.add_gridspec(1, 5, width_ratios=[1.25, 1, 1, 1, 1], wspace=0.42)
+    fig = plt.figure(figsize=(12, 3.6))
+    gs = fig.add_gridspec(1, 5, width_ratios=[1.3, 1, 1, 1, 1], wspace=0.45)
     ax = fig.add_subplot(gs[0, 0])
-    _posterior_panel(ax, post, e3["theta_true"], labels, "Posterior (grid + MCMC)", n_levels)
-    ax.legend(loc="upper right", fontsize=7)
-    _bands(fig, gs, 1, e3, e3["predictive"], e3["closing_loop"]["series"], "CFD at posterior mean")
+    _posterior_panel(
+        ax,
+        post,
+        e3["theta_true"],
+        names,
+        "Posterior, HPD regions\n(axes span the prior)",
+        masses,
+        bounds,
+    )
+    ax.legend(loc="upper right", fontsize=6.5, markerscale=6)
+    axes = _bands(
+        fig, gs, 1, e3, e3["predictive"], e3["closing_loop"]["series"], "CFD at posterior mean"
+    )
+    _band_legend(fig, axes[0], 0.0)
     return save(
         fig,
         out,
         "fig6_posterior",
         dpi,
-        note=SYNTH + " Observations: CFD run at the true theta plus seeded Gaussian noise.",
+        note=SYNTH + " Observations: CFD run at the true parameters plus seeded Gaussian "
+        "noise (sigma = 0.02 for f_l, 0.5 K for probes).",
     )
+
+
+def _band_legend(fig, ax, y):
+    h, lab = ax.get_legend_handles_labels()
+    fig.legend(h, lab, loc="upper center", bbox_to_anchor=(0.55, y), ncol=len(lab), fontsize=7.5)
 
 
 def _bands(fig, gs, col0, d, pred, cfd_series, cfd_label, row=0, title_prefix=""):
     K = len(d["sample_times_s"])
-    t = np.asarray(d["sample_times_s"]) / 3600
+    t = np.asarray(d["sample_times_s"]) / TIME_SCALE
     y = _split(d["observations"], K)
     q = np.asarray(pred["noisy_quantiles"])
     lo, mid, hi = (_split(q[i], K) for i in range(3))
@@ -344,90 +409,74 @@ def _bands(fig, gs, col0, d, pred, cfd_series, cfd_label, row=0, title_prefix=""
     axes = []
     for j, sig in enumerate(("fl", "P1", "P2", "P3")):
         ax = fig.add_subplot(gs[row, col0 + j])
-        ax.fill_between(t, lo[sig], hi[sig], color=BLUE, alpha=0.22, lw=0, label="90% predictive")
+        ax.fill_between(
+            t, lo[sig], hi[sig], color=BLUE, alpha=0.22, lw=0, label="90% posterior predictive band"
+        )
         ax.plot(t, mid[sig], color=BLUE, lw=1.2, label="predictive median")
         ax.plot(t, cfd[sig], color=AQUA, ls="--", lw=1.4, label=cfd_label)
         ax.plot(t, y[sig], "o", ms=3.2, color=INK, mfc="white", mew=0.8, label="synthetic data")
-        ax.set_xlabel("time (h)")
-        ax.set_title(f"{title_prefix}{sig}")
+        ax.set_xlabel(TIME_LABEL)
+        ax.set_title(f"{title_prefix}{SIGNAL_TITLE[sig]}")
         ax.set_ylabel(SIGNAL_LABEL[sig])
         axes.append(ax)
-    axes[0].legend(loc="best", fontsize=6.5)
     return axes
 
 
 def fig_transfer(e4: dict[str, Any], out: Path, dpi: int) -> list[Path]:
     """E4 headline: solidification data vs melting-calibrated and re-calibrated predictions."""
-    fig = plt.figure(figsize=(11, 6.0))
-    gs = fig.add_gridspec(2, 4, hspace=0.62, wspace=0.42)
+    fig = plt.figure(figsize=(11, 6.4))
+    gs = fig.add_gridspec(2, 4, hspace=0.75, wspace=0.42, top=0.88)
     tr, rc = e4["transfer"], e4["recalibration"]
-    a = _bands(
-        fig,
-        gs,
-        0,
-        e4,
-        tr["predictive"],
-        tr["cfd_series"],
-        "CFD at melting-calibrated mean",
-        row=0,
-        title_prefix="(a) ",
-    )
-    b = _bands(
-        fig,
-        gs,
-        0,
-        e4,
-        rc["predictive"],
-        rc["cfd_series"],
-        "CFD at re-calibrated mean",
-        row=1,
-        title_prefix="(b) ",
-    )
-    a[0].figure.text(
+    _bands(fig, gs, 0, e4, tr["predictive"], tr["cfd_series"], "CFD at posterior mean", row=0)
+    b = _bands(fig, gs, 0, e4, rc["predictive"], rc["cfd_series"], "CFD at posterior mean", row=1)
+    fig.text(
         0.01,
-        0.985,
-        f"(a) Parameters calibrated on melting, used for solidification: CFD t90 error "
-        f"{100 * tr['cfd_t90_rel_error']:+.1f}%, {100 * tr['band_coverage']:.0f}% of data inside "
-        f"the 90% band",
+        0.975,
+        "(a) Parameters calibrated on melting data, used for solidification: CFD t90 error "
+        f"{100 * tr['cfd_t90_rel_error']:+.1f}%, {100 * tr['band_coverage']:.0f}% of the data "
+        "inside the 90% band",
         fontsize=9,
         fontweight="bold",
         color=INK,
         va="top",
     )
-    b[0].figure.text(
+    fig.text(
         0.01,
-        0.50,
-        "(b) Calibrated on solidification data: CFD t90 error "
-        f"{100 * rc['cfd_t90_rel_error']:+.1f}%,"
-        f" {100 * rc['band_coverage']:.0f}% of data inside the 90% band",
+        0.485,
+        "(b) Calibrated on the solidification data: CFD t90 error "
+        f"{100 * rc['cfd_t90_rel_error']:+.1f}%, {100 * rc['band_coverage']:.0f}% of the data "
+        "inside the 90% band",
         fontsize=9,
         fontweight="bold",
         color=INK,
         va="top",
     )
+    _band_legend(fig, b[0], 0.03)
     return save(
         fig,
         out,
         "fig7_transfer",
         dpi,
         note=SYNTH + " Illustrative scenario: the solidification 'reality' uses a wider "
-        "mushy range (dTm = 6 K) than melting (1 K).",
+        "mushy range (dTm = 6 K) than the melting 'reality' (dTm = 1 K).",
     )
 
 
-def fig_posteriors_e4(post_m, post_s, e4, labels, out: Path, dpi: int, n_levels: int) -> list[Path]:
+def fig_posteriors_e4(post_m, post_s, e4, names, bounds, masses, out: Path, dpi: int):
     """Melting and solidification posteriors side by side (supplementary)."""
-    fig, axes = plt.subplots(1, 2, figsize=(7.6, 3.3))
+    fig, axes = plt.subplots(1, 2, figsize=(8, 3.5))
+    fig.subplots_adjust(wspace=0.35)
     _posterior_panel(
-        axes[0], post_m, e4["theta_true_melting"], labels, "Melting posterior (E3)", n_levels
+        axes[0], post_m, e4["theta_true_melting"], names, "Melting data (E3)", masses, bounds
     )
     _posterior_panel(
         axes[1],
         post_s,
         e4["theta_true_solidification"],
-        labels,
-        "Solidification posterior (E4)",
-        n_levels,
+        names,
+        "Solidification data (E4)",
+        masses,
+        bounds,
     )
-    axes[1].legend(loc="lower right", fontsize=7)
+    axes[1].legend(loc="upper right", fontsize=6.5, markerscale=6)
     return save(fig, out, "fig7b_posteriors", dpi)

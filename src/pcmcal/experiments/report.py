@@ -574,14 +574,12 @@ def make_figures(cfg: Config, paths: Paths, backend: str, summary: dict[str, Any
     out += plotting.fig_sensitivity(read_json(r / "e2" / f"e2_{backend}.json"), fig_dir, dpi)
     e3 = read_json(r / "e3" / f"e3_{backend}.json")
     post_m = dict(np.load(r / "e3" / f"posterior_{backend}_melting.npz"))
-    labels = [p.label for p in cfg.parameters]
-    out += plotting.fig_posterior(e3, post_m, labels, fig_dir, dpi, cfg.plotting.n_contour_levels)
+    names, masses = cfg.param_names, cfg.plotting.hpd_masses
+    out += plotting.fig_posterior(e3, post_m, names, cfg.bounds, masses, fig_dir, dpi)
     e4 = read_json(r / "e4" / f"e4_{backend}.json")
     out += plotting.fig_transfer(e4, fig_dir, dpi)
     post_s = dict(np.load(r / "e4" / f"posterior_{backend}_solidification.npz"))
-    out += plotting.fig_posteriors_e4(
-        post_m, post_s, e4, labels, fig_dir, dpi, cfg.plotting.n_contour_levels
-    )
+    out += plotting.fig_posteriors_e4(post_m, post_s, e4, names, cfg.bounds, masses, fig_dir, dpi)
     return out
 
 

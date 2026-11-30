@@ -216,7 +216,7 @@ class CalibrationConfig:
 @dataclass(frozen=True)
 class PlottingConfig:
     dpi: int
-    n_contour_levels: int
+    hpd_masses: list[float]
 
 
 @dataclass(frozen=True)
