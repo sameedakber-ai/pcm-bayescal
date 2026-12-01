@@ -286,7 +286,13 @@ make lint
   Journal of Thermal Sciences* 191, 108354.
   doi:10.1016/j.ijthermalsci.2023.108354
 
-<!-- Acknowledgements and tooling note: to be written by the author -->
+## Acknowledgements
+
+This work relies on open-source software: OpenFOAM (The OpenFOAM Foundation),
+NumPy, SciPy, scikit-learn, emcee, ArviZ, SALib and Matplotlib. The PCM
+property values are taken from the FFHMT 2025 paper listed in the References.
+The problem set-up draws on my MESc research on phase-change thermal storage at
+Western University.
 
 ## License
 
